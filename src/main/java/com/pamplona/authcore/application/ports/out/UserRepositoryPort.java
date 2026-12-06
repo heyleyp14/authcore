@@ -1,5 +1,6 @@
 package com.pamplona.authcore.application.ports.out;
 
+import com.pamplona.authcore.domain.Role;
 import com.pamplona.authcore.domain.User;
 import java.util.List;
 import java.util.Optional;
@@ -11,8 +12,15 @@ import java.util.Optional;
 public interface UserRepositoryPort {
     User save(User user);
     Optional<User> findByUsername(String username);
+    Optional<User> findByEmail(String email);
+    Optional<User> findByVerificationTokenHash(String tokenHash);
     Optional<User> findById(Long id);
     List<User> findAll();
 
     Pagina<User> findAll(Paginacion paginacion);
+
+    /** Filtra por nombre de usuario y rol. */
+    default Pagina<User> findAll(String q, Role rol, Paginacion paginacion) {
+        return findAll(paginacion);
+    }
 }

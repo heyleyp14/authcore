@@ -54,7 +54,8 @@ bash gradlew bootRun        # arranca en :8081
 ## Variables de entorno
 
 `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `JWT_SECRET`,
-`AUTHCORE_SEED_ENABLED` y `CLOUDINARY_URL`. Los valores por defecto están en
+`AUTHCORE_SEED_ENABLED`, `CLOUDINARY_URL` y `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`,
+`MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_VERIFICATION_URL`. Los valores por defecto están en
 `src/main/resources/application.yml`. Nunca commitees secretos.
 
 `CLOUDINARY_URL` usa el formato `cloudinary://<api_key>:<api_secret>@<cloud_name>`. Alternativa
@@ -71,14 +72,16 @@ Paquete base `com.pamplona.authcore`.
 - `domain/` — modelo puro (`User`, `Role`). Sin Spring, JPA ni HTTP.
 - `application/` — `AuthService` y puertos:
   - `ports/in/` — casos de uso (`RegisterUserUseCase`, `LoginUseCase`, `AssignRoleUseCase`,
-    `ListUsersUseCase`).
-  - `ports/out/` — contratos (`UserRepositoryPort`, `PasswordHasherPort`, `TokenProviderPort`).
+    `ListUsersUseCase`, `VerifyEmailUseCase`, `ResendVerificationUseCase`).
+  - `ports/out/` — contratos (`UserRepositoryPort`, `PasswordHasherPort`, `TokenProviderPort`,
+    `EmailSenderPort`).
   - `exception/` — excepciones de aplicación.
 - `infrastructure/` — adaptadores y configuración:
   - `adapters/in/rest/` — `AuthController`, DTOs y `GlobalExceptionHandler`.
   - `adapters/out/persistence/` — JPA (`UserJpaEntity`, repositorio y adaptador).
   - `adapters/out/security/` — BCrypt y JWT.
   - `adapters/out/storage/` — Cloudinary para las imágenes de usuario.
+  - `adapters/out/email/` — SMTP (`JavaMailSender`) para el enlace de verificación.
   - `config/` — `SecurityConfig`, `JwtAuthenticationFilter`, `AdminBootstrapRunner`.
 
 Reglas:
@@ -90,8 +93,12 @@ Reglas:
 
 ## Seguridad
 
-- `POST /api/auth/register` y `/api/auth/login` son públicos; el resto exige JWT, y las rutas de
-  usuarios exigen rol `ADMIN`.
+- `POST /api/auth/register`, `/api/auth/login`, `GET /api/auth/verify-email` y
+  `POST /api/auth/resend-verification` son públicos; el resto exige JWT, y las rutas de usuarios
+  exigen rol `ADMIN`.
+- Si el registro incluye email, la cuenta queda sin verificar y el login responde 403 hasta consumir
+  el token de un solo uso (24 h, solo se guarda su hash SHA-256). Las cuentas sin email no se ven
+  afectadas. El reenvío responde siempre 202 y comparte el límite del registro.
 - Sesiones stateless, CSRF deshabilitado por ser una API con Bearer token.
 - Contraseñas con BCrypt; nunca en texto plano ni en logs.
 - Las imágenes de usuario se suben desde el backend (`POST /api/auth/me/image`): el navegador

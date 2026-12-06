@@ -69,6 +69,12 @@ Variables de entorno (los valores por defecto están en `src/main/resources/appl
 | `CLOUDINARY_URL` | Credencial firmada de Cloudinary (`cloudinary://key:secret@cloud`) para las imágenes de usuario | vacío |
 | `CLOUDINARY_CLOUD_NAME` | Alternativa sin secret: nombre de la nube | vacío |
 | `CLOUDINARY_UPLOAD_PRESET` | Alternativa sin secret: preset unsigned con permiso de subida | vacío |
+| `MAIL_HOST` | Servidor SMTP para el enlace de verificación (p. ej. `smtp.gmail.com`) | vacío |
+| `MAIL_PORT` | Puerto SMTP | `587` |
+| `MAIL_USERNAME` | Cuenta SMTP | vacío |
+| `MAIL_PASSWORD` | Contraseña de aplicación del buzón | vacío |
+| `MAIL_FROM` | Remitente del correo | `MAIL_USERNAME` o `no-reply@localhost` |
+| `MAIL_VERIFICATION_URL` | URL pública de la pantalla `/verificar-correo`; el servicio añade `?token=` | `http://localhost:8080/verificar-correo` |
 
 `JWT_SECRET` debe ser largo y aleatorio (mínimo 32 bytes UTF-8) y coincidir exactamente con el que
 usa el servicio de dominio. No lo commitees ni lo escribas en `application.yml`.
@@ -82,8 +88,10 @@ Base: `/api/auth`. Contrato completo en `domain/docs-tecnicos/api/authcore-opena
 
 | Método | Ruta | Acceso | Cuerpo | Respuesta |
 |---|---|---|---|---|
-| POST | `/register` | Público | `{"username","password","imageUrl"?}` | `201 {"id","username","imageUrl"}` |
-| POST | `/login` | Público | `{"username","password"}` | `200 {"token"}` |
+| POST | `/register` | Público | `{"username","password","email"?,"imageUrl"?}` | `201 {"id","username","imageUrl","emailVerificationRequired"}` |
+| POST | `/login` | Público | `{"username","password"}` | `200 {"token"}`; `403` si el correo no está verificado |
+| GET | `/verify-email?token=` | Público | — | `200 {"mensaje"}`; `400` si el enlace no es válido o venció |
+| POST | `/resend-verification` | Público | `{"username"}` | `202` siempre (no revela si la cuenta existe) |
 | POST | `/users/{id}/roles` | ADMIN | `{"role":"ADMIN"\|"USER"}` | `204` |
 | GET | `/users` | ADMIN | — | `200 {"total","pagina","tamano","totalPaginas","usuarios":[{"id","username","roles","imageUrl"}]}` |
 | GET | `/me` | Autenticado | — | `200 {"id","username","roles","imageUrl"}` |
@@ -92,6 +100,12 @@ Base: `/api/auth`. Contrato completo en `domain/docs-tecnicos/api/authcore-opena
 `imageUrl` es opcional: si el cliente no sube nada se guarda `null` y el front puede mostrar la
 inicial del usuario. Cuando se envía, debe ser una URL `http(s)` de máximo 512 caracteres
 (normalmente una URL de Cloudinary).
+
+`email` también es opcional en la API, pero obligatorio en el auto-registro del frontend. Si llega,
+la cuenta queda sin verificar: se envía un enlace de un solo uso (24 horas) y el login responde 403
+hasta consumirlo. El enlace apunta a `MAIL_VERIFICATION_URL` con `?token=`. Solo se guarda el hash
+SHA-256 del token. Las cuentas sin correo (admin, seed, altas desde el panel) inician sesión como
+antes. Si el SMTP falla, el registro se completa igual y el usuario puede pedir el reenvío.
 
 La foto de perfil se sube con `POST /me/image` (multipart, campo `archivo`): JPG, PNG o WebP de
 máximo 2 MB. El backend la publica en Cloudinary y guarda la URL; el navegador nunca recibe el API
@@ -180,7 +194,8 @@ src/main/java/com/pamplona/authcore/
 
 Documentadas en la especificación OpenAPI (decisión D2):
 
-- La contraseña exige mínimo 6 caracteres (el backlog pide 8, con letras y números).
-- El nombre de usuario no se valida como email ni con otro formato.
+- La contraseña exige mínimo 8 caracteres, con al menos una letra y un número (HU-1).
+- El nombre de usuario exige entre 3 y 50 caracteres y no admite espacios.
+- El registro y el login están limitados por IP y responden 429 al superar el límite.
 - Las rutas protegidas responden 403, no 401, cuando falta el token o es inválido.
 - El usuario `admin` se crea con una contraseña fija definida en `AdminBootstrapRunner`.

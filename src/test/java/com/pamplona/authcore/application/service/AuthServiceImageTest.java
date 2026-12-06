@@ -2,6 +2,7 @@ package com.pamplona.authcore.application.service;
 
 import com.pamplona.authcore.application.exception.InvalidImageException;
 import com.pamplona.authcore.application.exception.UserNotFoundException;
+import com.pamplona.authcore.application.ports.out.EmailSenderPort;
 import com.pamplona.authcore.application.ports.out.ImageStoragePort;
 import com.pamplona.authcore.application.ports.out.PasswordHasherPort;
 import com.pamplona.authcore.application.ports.out.TokenProviderPort;
@@ -38,7 +39,8 @@ class AuthServiceImageTest {
     void setUp() {
         users = mock(UserRepositoryPort.class);
         storage = mock(ImageStoragePort.class);
-        service = new AuthService(users, mock(PasswordHasherPort.class), mock(TokenProviderPort.class), storage);
+        service = new AuthService(users, mock(PasswordHasherPort.class), mock(TokenProviderPort.class), storage,
+                mock(EmailSenderPort.class));
         ana = new User(1L, "ana", "hash", Set.of(Role.USER), null);
     }
 

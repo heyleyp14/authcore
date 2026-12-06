@@ -12,4 +12,8 @@ public interface ListUsersUseCase {
     List<User> listUsers();
 
     Pagina<User> listUsers(Paginacion paginacion);
+
+    default Pagina<User> listUsers(String q, String rol, Paginacion paginacion) {
+        return listUsers(paginacion);
+    }
 }
