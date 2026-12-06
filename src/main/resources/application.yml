@@ -20,6 +20,17 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:true}
 
 authcore:
   jwt:
@@ -27,6 +38,10 @@ authcore:
     expiration-ms: 3600000
   seed:
     enabled: ${AUTHCORE_SEED_ENABLED:true}
+  mail:
+    from: ${MAIL_FROM:${MAIL_USERNAME:no-reply@localhost}}
+    verification-url: ${MAIL_VERIFICATION_URL:http://localhost:8080/verificar-correo}
+    token-ttl-hours: ${MAIL_TOKEN_TTL_HOURS:24}
   cloudinary:
     url: ${CLOUDINARY_URL:}
     cloud-name: ${CLOUDINARY_CLOUD_NAME:}
