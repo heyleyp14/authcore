@@ -54,7 +54,7 @@ bash gradlew bootRun        # arranca en :8081
 ## Variables de entorno
 
 `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `JWT_SECRET`,
-`AUTHCORE_SEED_ENABLED`, `CLOUDINARY_URL` y `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`,
+`ADMIN_EMAIL`, `AUTHCORE_SEED_ENABLED`, `CLOUDINARY_URL` y `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`,
 `MAIL_PASSWORD`, `MAIL_FROM`, `MAIL_VERIFICATION_URL`. Los valores por defecto están en
 `src/main/resources/application.yml`. Nunca commitees secretos.
 
@@ -95,7 +95,9 @@ Reglas:
 
 - `POST /api/auth/register`, `/api/auth/login`, `GET /api/auth/verify-email` y
   `POST /api/auth/resend-verification` son públicos; el resto exige JWT, y las rutas de usuarios
-  exigen rol `ADMIN`.
+  exigen rol `ADMIN`. El alta desde el panel (`POST /api/auth/users`) permite correo opcional y
+  asigna siempre el rol `USER`. La promoción de rol exige además contraseña del admin y un código de
+  6 dígitos enviado a `ADMIN_EMAIL` (`/users/{id}/role-challenge` + `/users/{id}/roles`).
 - Si el registro incluye email, la cuenta queda sin verificar y el login responde 403 hasta consumir
   el token de un solo uso (24 h, solo se guarda su hash SHA-256). Las cuentas sin email no se ven
   afectadas. El reenvío responde siempre 202 y comparte el límite del registro.

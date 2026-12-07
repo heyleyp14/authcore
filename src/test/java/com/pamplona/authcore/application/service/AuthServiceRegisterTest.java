@@ -8,6 +8,7 @@ import com.pamplona.authcore.application.ports.out.ImageStoragePort;
 import com.pamplona.authcore.application.ports.out.PasswordHasherPort;
 import com.pamplona.authcore.application.ports.out.TokenProviderPort;
 import com.pamplona.authcore.application.ports.out.UserRepositoryPort;
+import com.pamplona.authcore.application.ports.out.RoleChangeChallengeRepositoryPort;
 import com.pamplona.authcore.domain.Role;
 import com.pamplona.authcore.domain.User;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,7 +47,8 @@ class AuthServiceRegisterTest {
         hasher = mock(PasswordHasherPort.class);
         tokens = mock(TokenProviderPort.class);
         emailSender = mock(EmailSenderPort.class);
-        service = new AuthService(users, hasher, tokens, mock(ImageStoragePort.class), emailSender);
+        service = new AuthService(users, hasher, tokens, mock(ImageStoragePort.class), emailSender,
+                mock(RoleChangeChallengeRepositoryPort.class));
     }
 
     @Test

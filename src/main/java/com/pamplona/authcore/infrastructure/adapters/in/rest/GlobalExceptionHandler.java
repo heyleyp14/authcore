@@ -1,10 +1,15 @@
 package com.pamplona.authcore.infrastructure.adapters.in.rest;
 
+import com.pamplona.authcore.application.exception.AdminEmailNotConfiguredException;
 import com.pamplona.authcore.application.exception.EmailAlreadyExistsException;
+import com.pamplona.authcore.application.exception.EmailDeliveryException;
 import com.pamplona.authcore.application.exception.EmailNotVerifiedException;
 import com.pamplona.authcore.application.exception.InvalidCredentialsException;
 import com.pamplona.authcore.application.exception.InvalidImageException;
 import com.pamplona.authcore.application.exception.InvalidVerificationTokenException;
+import com.pamplona.authcore.application.exception.RoleChangeCodeInvalidException;
+import com.pamplona.authcore.application.exception.RoleChangeCooldownException;
+import com.pamplona.authcore.application.exception.RoleChangeTooManyAttemptsException;
 import com.pamplona.authcore.application.exception.StorageUnavailableException;
 import com.pamplona.authcore.application.exception.UserAlreadyExistsException;
 import com.pamplona.authcore.application.exception.UserNotFoundException;
@@ -51,6 +56,32 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(StorageUnavailableException.class)
     public ResponseEntity<Map<String, String>> handleStorageUnavailable(StorageUnavailableException ex) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(AdminEmailNotConfiguredException.class)
+    public ResponseEntity<Map<String, String>> handleAdminEmailNotConfigured(AdminEmailNotConfiguredException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(RoleChangeCodeInvalidException.class)
+    public ResponseEntity<Map<String, String>> handleRoleChangeCodeInvalid(RoleChangeCodeInvalidException ex) {
+        return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(RoleChangeTooManyAttemptsException.class)
+    public ResponseEntity<Map<String, String>> handleRoleChangeTooManyAttempts(
+            RoleChangeTooManyAttemptsException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(RoleChangeCooldownException.class)
+    public ResponseEntity<Map<String, String>> handleRoleChangeCooldown(RoleChangeCooldownException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("error", ex.getMessage()));
+    }
+
+    @ExceptionHandler(EmailDeliveryException.class)
+    public ResponseEntity<Map<String, String>> handleEmailDelivery(EmailDeliveryException ex) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", ex.getMessage()));
     }
 
