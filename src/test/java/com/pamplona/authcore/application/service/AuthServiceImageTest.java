@@ -7,6 +7,7 @@ import com.pamplona.authcore.application.ports.out.ImageStoragePort;
 import com.pamplona.authcore.application.ports.out.PasswordHasherPort;
 import com.pamplona.authcore.application.ports.out.TokenProviderPort;
 import com.pamplona.authcore.application.ports.out.UserRepositoryPort;
+import com.pamplona.authcore.application.ports.out.RoleChangeChallengeRepositoryPort;
 import com.pamplona.authcore.domain.Role;
 import com.pamplona.authcore.domain.User;
 import org.junit.jupiter.api.BeforeEach;
@@ -40,7 +41,7 @@ class AuthServiceImageTest {
         users = mock(UserRepositoryPort.class);
         storage = mock(ImageStoragePort.class);
         service = new AuthService(users, mock(PasswordHasherPort.class), mock(TokenProviderPort.class), storage,
-                mock(EmailSenderPort.class));
+                mock(EmailSenderPort.class), mock(RoleChangeChallengeRepositoryPort.class));
         ana = new User(1L, "ana", "hash", Set.of(Role.USER), null);
     }
 

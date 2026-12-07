@@ -5,7 +5,7 @@ import com.pamplona.authcore.application.ports.in.CurrentUserUseCase;
 import com.pamplona.authcore.application.ports.in.UpdateUserImageUseCase;
 import com.pamplona.authcore.domain.User;
 import com.pamplona.authcore.infrastructure.adapters.in.rest.dto.ImageResponse;
-import com.pamplona.authcore.infrastructure.adapters.in.rest.dto.UserResponse;
+import com.pamplona.authcore.infrastructure.adapters.in.rest.dto.ProfileResponse;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,8 +35,8 @@ public class ProfileController {
     }
 
     @GetMapping("/me")
-    public UserResponse me(Authentication authentication) {
-        return UserResponse.from(currentUserUseCase.currentUser(authentication.getName()));
+    public ProfileResponse me(Authentication authentication) {
+        return ProfileResponse.from(currentUserUseCase.currentUser(authentication.getName()));
     }
 
     @PostMapping(value = "/me/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

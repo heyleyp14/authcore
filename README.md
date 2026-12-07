@@ -75,6 +75,11 @@ Variables de entorno (los valores por defecto están en `src/main/resources/appl
 | `MAIL_PASSWORD` | Contraseña de aplicación del buzón | vacío |
 | `MAIL_FROM` | Remitente del correo | `MAIL_USERNAME` o `no-reply@localhost` |
 | `MAIL_VERIFICATION_URL` | URL pública de la pantalla `/verificar-correo`; el servicio añade `?token=` | `http://localhost:8080/verificar-correo` |
+| `ADMIN_EMAIL` | Correo verificado del administrador; recibe el código de 6 dígitos para promover a otro usuario | vacío |
+
+Sin `ADMIN_EMAIL` (o si el SMTP no está configurado) la promoción a `ADMIN` queda bloqueada: el
+código no se puede enviar y el modal lo explica. El correo del admin se marca como verificado al
+arrancar; si el admin ya existía sin correo, se rellena en ese momento.
 
 `JWT_SECRET` debe ser largo y aleatorio (mínimo 32 bytes UTF-8) y coincidir exactamente con el que
 usa el servicio de dominio. No lo commitees ni lo escribas en `application.yml`.
@@ -88,24 +93,36 @@ Base: `/api/auth`. Contrato completo en `domain/docs-tecnicos/api/authcore-opena
 
 | Método | Ruta | Acceso | Cuerpo | Respuesta |
 |---|---|---|---|---|
-| POST | `/register` | Público | `{"username","password","email"?,"imageUrl"?}` | `201 {"id","username","imageUrl","emailVerificationRequired"}` |
+| POST | `/register` | Público | `{"username","password","email","imageUrl"?}` | `201 {"id","username","imageUrl","emailVerificationRequired"}`; `400` si falta el correo |
 | POST | `/login` | Público | `{"username","password"}` | `200 {"token"}`; `403` si el correo no está verificado |
 | GET | `/verify-email?token=` | Público | — | `200 {"mensaje"}`; `400` si el enlace no es válido o venció |
 | POST | `/resend-verification` | Público | `{"username"}` | `202` siempre (no revela si la cuenta existe) |
-| POST | `/users/{id}/roles` | ADMIN | `{"role":"ADMIN"\|"USER"}` | `204` |
+| POST | `/users` | ADMIN | `{"username","password","email"?,"imageUrl"?}` | `201 {"id","username","imageUrl","emailVerificationRequired"}`; `409` usuario o correo repetido |
+| POST | `/users/{id}/role-challenge` | ADMIN | `{"password"}` | `202 {"emailEnmascarado","expiresInMinutes"}`; `401` contraseña incorrecta, `409` sin correo, `429` espera, `503` sin SMTP |
+| POST | `/users/{id}/roles` | ADMIN | `{"role":"ADMIN"\|"USER","code":"123456"}` | `204`; `400` código inválido o vencido, `429` intentos agotados |
 | GET | `/users` | ADMIN | — | `200 {"total","pagina","tamano","totalPaginas","usuarios":[{"id","username","roles","imageUrl"}]}` |
-| GET | `/me` | Autenticado | — | `200 {"id","username","roles","imageUrl"}` |
+| GET | `/me` | Autenticado | — | `200 {"id","username","roles","imageUrl","email","emailVerified"}` |
 | POST | `/me/image` | Autenticado | `multipart/form-data: archivo` | `200 {"imageUrl"}` |
 
 `imageUrl` es opcional: si el cliente no sube nada se guarda `null` y el front puede mostrar la
 inicial del usuario. Cuando se envía, debe ser una URL `http(s)` de máximo 512 caracteres
 (normalmente una URL de Cloudinary).
 
-`email` también es opcional en la API, pero obligatorio en el auto-registro del frontend. Si llega,
-la cuenta queda sin verificar: se envía un enlace de un solo uso (24 horas) y el login responde 403
-hasta consumirlo. El enlace apunta a `MAIL_VERIFICATION_URL` con `?token=`. Solo se guarda el hash
-SHA-256 del token. Las cuentas sin correo (admin, seed, altas desde el panel) inician sesión como
-antes. Si el SMTP falla, el registro se completa igual y el usuario puede pedir el reenvío.
+`email` es obligatorio en el registro público (`POST /register`): sin un correo válido la API
+responde `400` y no crea la cuenta. Al registrarse, la cuenta queda sin verificar: se envía un
+enlace de un solo uso (24 horas) y el login responde 403 hasta consumirlo. El enlace apunta a
+`MAIL_VERIFICATION_URL` con `?token=`. Solo se guarda el hash SHA-256 del token. Las cuentas sin
+correo creadas por otros medios (admin, seed) inician sesión como antes. Si el SMTP falla, el
+registro se completa igual y el usuario puede pedir el reenvío.
+
+El alta desde el panel (`POST /users`) es solo para ADMIN y permite correo opcional: sin correo la
+cuenta queda verificada y puede iniciar sesión de inmediato; con correo se envía el enlace y el login
+queda bloqueado hasta consumirlo. El rol asignado siempre es USER.
+
+Los correos de verificación y de código de rol se envían en HTML con el logo incrustado (CID, sin
+depender de una URL pública) y conservan una alternativa de texto plano. Las plantillas viven en
+`src/main/resources/email/verification.html` y `src/main/resources/email/role-change.html`, el logo
+en `src/main/resources/email/logo-murano.png` y el remitente visible es `Ferretería Ambiente Murano`.
 
 La foto de perfil se sube con `POST /me/image` (multipart, campo `archivo`): JPG, PNG o WebP de
 máximo 2 MB. El backend la publica en Cloudinary y guarda la URL; el navegador nunca recibe el API
@@ -127,7 +144,10 @@ Errores: JSON `{"error": "..."}`.
 | Validación de campos | 400 |
 | Sin token, token inválido o rol insuficiente | 403 |
 
-`POST /users/{id}/roles` solo agrega el rol; no existe operación para quitarlo.
+`POST /users/{id}/role-challenge` exige la contraseña del admin autenticado y envía un código de 6
+dígitos a su `ADMIN_EMAIL` (10 minutos, 5 intentos, un solo uso). `POST /users/{id}/roles` exige ese
+código; sin él responde 400 y no modifica roles. Solo agrega el rol: no existe operación para
+quitarlo.
 
 ## Token JWT
 
@@ -145,13 +165,20 @@ El servicio de dominio debe validar la firma con la misma clave y mapear cada ro
 ## Usuario admin inicial y seed de desarrollo
 
 `DataSeedRunner` corre antes de `AdminBootstrapRunner` y, **solo si no existe ningún usuario**,
-crea 10 cuentas de ejemplo (incluido `admin`) con contraseña hasheada con BCrypt y una URL de
-Cloudinary como imagen. Si la tabla ya tiene usuarios, no hace nada.
+crea 12 cuentas de ejemplo (incluido `admin`) con contraseña hasheada con BCrypt y la URL de un
+retrato real alojado en Cloudinary. Si la tabla ya tiene usuarios, no crea cuentas nuevas, pero
+repara las fotos de los usuarios demo que estén vacías o apunten a un cloud obsoleto, sin tocar
+las fotos válidas que se hayan subido después.
 
-| Usuario | Contraseña | Roles |
-|---|---|---|
-| `admin` | `admin123` | `ADMIN`, `USER` |
-| `maria.gomez`, `juan.perez`, `ana.rodriguez`, `carlos.mendoza`, `lucia.fernandez`, `diego.ramirez`, `sofia.torres`, `miguel.vargas`, `valentina.rojas` | `Demo1234` | `USER` |
+| Usuario | Contraseña | Roles | Correo |
+|---|---|---|---|
+| `admin` | `admin123` | `ADMIN`, `USER` | `ADMIN_EMAIL` (lo asigna `AdminBootstrapRunner`) |
+| `heyley` | `Demo1234` | `ADMIN`, `USER` | `heyleyparada14@gmail.com`, verificado |
+| `juandavid` | `Demo1234` | `ADMIN`, `USER` | `juandavidbp2006@gmail.com`, verificado |
+| `maria.gomez`, `juan.perez`, `ana.rodriguez`, `carlos.mendoza`, `lucia.fernandez`, `diego.ramirez`, `sofia.torres`, `miguel.vargas`, `valentina.rojas` | `Demo1234` | `USER` | — |
+
+Los admins del seed se crean con el correo ya verificado, así pueden iniciar sesión sin consumir un
+enlace de verificación.
 
 Como el seed ya incluye `admin`, `AdminBootstrapRunner` lo detecta y no lo duplica. Para desactivar
 el seed en cualquier entorno usa `AUTHCORE_SEED_ENABLED=false`; `AdminBootstrapRunner` seguirá

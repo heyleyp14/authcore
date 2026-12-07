@@ -11,6 +11,7 @@ public record RegisterRequest(
         @Pattern(regexp = "^\\S+$", message = "username no debe contener espacios") String username,
         @NotBlank(message = "password es obligatorio")
         @Size(min = 8, message = "password debe tener al menos 8 caracteres") String password,
+        @NotBlank(message = "email es obligatorio")
         @Email(message = "email debe ser una dirección válida")
         @Size(max = 254, message = "email no puede superar los 254 caracteres") String email,
         @Size(max = 512, message = "imageUrl no puede superar los 512 caracteres")
